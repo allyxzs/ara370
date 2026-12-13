@@ -1,0 +1,2 @@
+*.agda linguist-detectable=true linguist-language=Agda
+assets/*.svg linguist-detectable=false
