@@ -1,0 +1,52 @@
+#!/bin/sh
+# Lançador do ARA 370 — Teoria da escolha social e votação em Agda.
+# Acha o Agda em $AGDA, ~/agda-ara370 (extração local dos .debs do
+# Ubuntu 24.04, sem instalar nada no sistema) ou no PATH.
+# Compila via backend GHC na primeira execução (build/Main).
+DIR=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$DIR" || exit 1
+if [ -z "${PATH:-}" ]; then
+  PATH="/usr/local/bin:/usr/bin:/bin"
+  export PATH
+fi
+if [ -z "${HOME:-}" ]; then
+  HOME=$(getent passwd "$(id -u)" 2>/dev/null | cut -d: -f6)
+  export HOME
+fi
+AGDA_BIN=""
+if [ -n "${AGDA:-}" ] && [ -x "$AGDA" ]; then
+  AGDA_BIN="$AGDA"
+elif [ -x "$HOME/agda-ara370/usr/bin/agda" ]; then
+  AGDA_BIN="$HOME/agda-ara370/usr/bin/agda"
+  # a extração local precisa apontar para a lib primitiva/MAlonzo
+  if [ -d "$HOME/agda-ara370/usr/share/libghc-agda-dev/lib" ]; then
+    Agda_datadir="$HOME/agda-ara370/usr/share/libghc-agda-dev"
+    export Agda_datadir
+  fi
+elif command -v agda >/dev/null 2>&1; then
+  AGDA_BIN="agda"
+fi
+precisa_compilar=0
+if [ ! -x build/Main ]; then
+  precisa_compilar=1
+elif [ src/Main.agda -nt build/Main ] || \
+     [ src/EscolhaSocial.agda -nt build/Main ]; then
+  precisa_compilar=1
+fi
+if [ "$precisa_compilar" -eq 1 ]; then
+  if [ -z "$AGDA_BIN" ]; then
+    echo "Erro: Agda não encontrado (procurei \$AGDA, ~/agda-ara370 e PATH)." >&2
+    echo "Instale com: sudo apt install agda ghc" >&2
+    exit 1
+  fi
+  mkdir -p build
+  LOG=$(mktemp "${TMPDIR:-/tmp}/ara370-build.XXXXXX")
+  if ! LC_ALL=C.UTF-8 "$AGDA_BIN" --compile --compile-dir=build \
+       -i src src/Main.agda >"$LOG" 2>&1; then
+    cat "$LOG" >&2
+    rm -f "$LOG"
+    exit 1
+  fi
+  rm -f "$LOG"
+fi
+exec ./build/Main "$@"
