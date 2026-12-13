@@ -558,3 +558,269 @@ mayAnonimato = todos confere votosMay
   permuta : List Nat → List Bool → List Bool
   permuta indices votos =
     mapa (λ i → padrao false (elementoEm i votos)) indices
+  permutacoes : List (List Nat)
+  permutacoes =
+    (0 ∷ 1 ∷ 2 ∷ []) ∷ (0 ∷ 2 ∷ 1 ∷ []) ∷
+    (1 ∷ 0 ∷ 2 ∷ []) ∷ (1 ∷ 2 ∷ 0 ∷ []) ∷
+    (2 ∷ 0 ∷ 1 ∷ []) ∷ (2 ∷ 1 ∷ 0 ∷ []) ∷ []
+  confere : List Bool → Bool
+  confere votos =
+    todos (λ p → maioriaMay (permuta p votos) ==ᵇ maioriaMay votos)
+          permutacoes
+    where
+    _==ᵇ_ : Bool → Bool → Bool
+    true  ==ᵇ true  = true
+    false ==ᵇ false = true
+    _     ==ᵇ _     = false
+
+-- neutralidade: trocar os candidatos troca o resultado
+mayNeutralidade : Bool
+mayNeutralidade =
+  todos (λ votos → maioriaMay (mapa nao votos) ==ᵇ nao (maioriaMay votos))
+        votosMay
+  where
+  _==ᵇ_ : Bool → Bool → Bool
+  true  ==ᵇ true  = true
+  false ==ᵇ false = true
+  _     ==ᵇ _     = false
+
+-- resposta positiva: um voto a mais para o vencedor não o derruba
+mayRespostaPositiva : Bool
+mayRespostaPositiva =
+  todos (λ p → todos (λ q →
+    nao (todos (λ par → nao (primeiro par) || segundo par)
+               (zipBool p q)) ||
+    nao (maioriaMay p) || maioriaMay q) votosMay) votosMay
+  where
+  zipBool : List Bool → List Bool → List (Par Bool Bool)
+  zipBool []         _          = []
+  zipBool _          []         = []
+  zipBool (x ∷ xs)   (y ∷ ys)   = (x , y) ∷ zipBool xs ys
+
+mayCompleto : Bool
+mayCompleto = mayAnonimato && mayNeutralidade && mayRespostaPositiva
+
+------------------------------------------------------------------------
+-- Poder de voto: Banzhaf e Shapley–Shubik em jogos ponderados
+-- jogo = [quota; pesos], ex.: [51; 40, 30, 20, 10]
+------------------------------------------------------------------------
+
+subconjuntos : List Nat → List (List Nat)
+subconjuntos []       = [] ∷ []
+subconjuntos (x ∷ xs) =
+  let resto = subconjuntos xs
+  in resto ++ˡ mapa (λ s → x ∷ s) resto
+  where
+  infixr 5 _++ˡ_
+  _++ˡ_ : List (List Nat) → List (List Nat) → List (List Nat)
+  []       ++ˡ ys = ys
+  (s ∷ ss) ++ˡ ys = s ∷ (ss ++ˡ ys)
+
+pesoDe : List Nat → Nat → Nat
+pesoDe pesos i = padrao 0 (elementoEm i pesos)
+
+pesoSoma : List Nat → List Nat → Nat
+pesoSoma pesos indices = somaLista (mapa (pesoDe pesos) indices)
+
+-- coalizões em que o jogador i é decisivo (swing)
+decisivas : Nat → List Nat → Nat → List (List Nat)
+decisivas quota pesos i =
+  filtra decisiva (subconjuntos outros)
+  where
+  outros : List Nat
+  outros = filtra (λ j → nao (j == i)) (intervalo (comprimento pesos))
+  decisiva : List Nat → Bool
+  decisiva s =
+    let soma = pesoSoma pesos s
+    in (soma < quota) && (quota ≤ᵇ soma + pesoDe pesos i)
+
+balancos : Nat → List Nat → Nat → Nat
+balancos quota pesos i = comprimento (decisivas quota pesos i)
+
+totalBalancos : Nat → List Nat → Nat
+totalBalancos quota pesos =
+  somaLista (mapa (balancos quota pesos)
+                  (intervalo (comprimento pesos)))
+
+-- numerador de Shapley–Shubik sobre n! :
+-- soma, nas coalizões decisivas S, de |S|! · (n − |S| − 1)!
+shapleyNumerador : Nat → List Nat → Nat → Nat
+shapleyNumerador quota pesos i =
+  somaLista (mapa termo (decisivas quota pesos i))
+  where
+  n : Nat
+  n = comprimento pesos
+  termo : List Nat → Nat
+  termo s = fatorial (comprimento s) *
+            fatorial (n - comprimento s - 1)
+
+shapleyDenominador : List Nat → Nat
+shapleyDenominador pesos = fatorial (comprimento pesos)
+
+-- jogos de exemplo
+jogoClassico : Par Nat (List Nat)
+jogoClassico = 51 , 40 ∷ 30 ∷ 20 ∷ 10 ∷ []
+
+jogoDiferente : Par Nat (List Nat)
+jogoDiferente = 3 , 2 ∷ 1 ∷ 1 ∷ []
+
+jogoFantoche : Par Nat (List Nat)
+jogoFantoche = 10 , 6 ∷ 4 ∷ 1 ∷ []
+
+------------------------------------------------------------------------
+-- Provas (conferidas pelo verificador de tipos a cada compilação)
+------------------------------------------------------------------------
+
+-- o paradoxo tem ciclo e não tem vencedor de Condorcet
+teorema-ciclo-condorcet : ciclo paradoxo ≡ true
+teorema-ciclo-condorcet = refl
+
+teorema-sem-condorcet : condorcet paradoxo ≡ nothing
+teorema-sem-condorcet = refl
+
+-- B é o vencedor de Condorcet do perfil clássico;
+-- C é o do centro espremido (e mesmo assim o IRV o elimina)
+teorema-condorcet-classico : condorcet classico ≡ just 1
+teorema-condorcet-classico = refl
+
+teorema-condorcet-centro : condorcet centro ≡ just 2
+teorema-condorcet-centro = refl
+
+teorema-irv-elimina-condorcet : vencedorIRV centro ≡ 0
+teorema-irv-elimina-condorcet = refl
+
+-- pico único: 64 perfis, nenhum com ciclo (transitividade)
+teorema-pico-unico-perfis : perfisPicoUnico ≡ 64
+teorema-pico-unico-perfis = refl
+
+teorema-pico-unico-sem-ciclo : ciclosPicoUnico ≡ 0
+teorema-pico-unico-sem-ciclo = refl
+
+-- 12 dos 216 perfis têm ciclo de Condorcet
+teorema-ciclos-216 : ciclos216 ≡ 12
+teorema-ciclos-216 = refl
+
+-- May no caso finito: anonimato, neutralidade e resposta positiva
+teorema-may : mayCompleto ≡ true
+teorema-may = refl
+
+-- Arrow, lado positivo e negativo, para Borda nos 216 perfis:
+-- Pareto vale, ditador não existe, mas IIA falha em 9 grupos
+teorema-pareto-borda : paretoBorda ≡ true
+teorema-pareto-borda = refl
+
+teorema-sem-ditador : semDitadorBorda ≡ true
+teorema-sem-ditador = refl
+
+teorema-iia-borda : iiaGruposBorda ≡ 9
+teorema-iia-borda = refl
+
+-- reversão de Borda nos 216 perfis
+teorema-reversao-borda : reversaoBorda ≡ true
+teorema-reversao-borda = refl
+
+-- o eleitor mediano (posição 4) vence qualquer outra posição
+teorema-mediana : medianaVenceTodas ≡ true
+teorema-mediana = refl
+
+-- soma da pluralidade = total de eleitores (prova por indução,
+-- para qualquer perfil cujas cédulas comecem com A, B ou C)
+cong : ∀ {A B : Set} (f : A → B) {x y : A} → x ≡ y → f x ≡ f y
+cong _ refl = refl
+
+transEq : ∀ {A : Set} {x y z : A} → x ≡ y → y ≡ z → x ≡ z
+transEq refl refl = refl
+
+mais-zero : ∀ n → n + 0 ≡ n
+mais-zero zero    = refl
+mais-zero (suc n) = cong suc (mais-zero n)
+
+mais-suc : ∀ m n → m + suc n ≡ suc (m + n)
+mais-suc zero    _ = refl
+mais-suc (suc m) n = cong suc (mais-suc m n)
+
+symEq : ∀ {A : Set} {x y : A} → x ≡ y → y ≡ x
+symEq refl = refl
+
+mais-com : ∀ m n → m + n ≡ n + m
+mais-com zero    n = symEq (mais-zero n)
+mais-com (suc m) n =
+  transEq (cong suc (mais-com m n)) (symEq (mais-suc n m))
+
+vezes-um : ∀ n → n * 1 ≡ n
+vezes-um zero    = refl
+vezes-um (suc n) = cong suc (vezes-um n)
+
+vezes-zero : ∀ n → n * 0 ≡ 0
+vezes-zero zero    = refl
+vezes-zero (suc n) = vezes-zero n
+
+mais-assoc : ∀ a b c → (a + b) + c ≡ a + (b + c)
+mais-assoc zero    _ _ = refl
+mais-assoc (suc a) b c = cong suc (mais-assoc a b c)
+
+primeiroValido : Perfil → Bool
+primeiroValido []                  = true
+primeiroValido ((_ , ced) ∷ resto) =
+  (primeiroDaCedula ced < 3) && primeiroValido resto
+
+-- lema aritmético: somar n a um dos três placares soma n ao total
+somaTres : ∀ n a b c → (n + a) + b + c ≡ n + (a + b + c)
+somaTres n a b c =
+  transEq (cong (λ x → x + c) (mais-assoc n a b))
+    (mais-assoc n (a + b) c)
+
+somaTresMeio : ∀ n a b c → a + (n + b) + c ≡ n + (a + b + c)
+somaTresMeio n a b c =
+  transEq (cong (λ x → x + c)
+             (transEq (symEq (mais-assoc a n b))
+               (cong (λ x → x + b) (mais-com a n))))
+    (transEq (mais-assoc (n + a) b c)
+      (transEq (mais-assoc n a (b + c))
+        (cong (λ x → n + x) (symEq (mais-assoc a b c)))))
+
+somaTresFim : ∀ n a b c → a + b + (n + c) ≡ n + (a + b + c)
+somaTresFim n a b c =
+  transEq (mais-assoc a b (n + c))
+    (transEq (cong (λ x → a + x)
+               (transEq (symEq (mais-assoc b n c))
+                 (cong (λ x → x + c) (mais-com b n))))
+      (transEq (symEq (mais-assoc a (n + b) c))
+        (transEq (cong (λ x → x + c)
+                   (transEq (symEq (mais-assoc a n b))
+                     (cong (λ x → x + b) (mais-com a n))))
+          (transEq (mais-assoc (n + a) b c)
+            (transEq (mais-assoc n a (b + c))
+              (cong (λ x → n + x) (symEq (mais-assoc a b c))))))))
+
+teorema-total-pluralidade :
+  ∀ (perfil : Perfil) → primeiroValido perfil ≡ true →
+  pluralidade perfil 0 + pluralidade perfil 1 +
+  pluralidade perfil 2 ≡ totalEleitores perfil
+teorema-total-pluralidade [] _ = refl
+teorema-total-pluralidade ((n , []) ∷ _) ()
+teorema-total-pluralidade ((n , zero ∷ _) ∷ resto) valido =
+  transEq (somaTres n (pluralidade resto 0) (pluralidade resto 1) (pluralidade resto 2))
+    (cong (λ x → n + x)
+      (teorema-total-pluralidade resto (caudaValida {resto} valido)))
+  where
+  caudaValida : ∀ {r : Perfil} →
+    ((0 < 3) && primeiroValido r) ≡ true → primeiroValido r ≡ true
+  caudaValida h = h
+teorema-total-pluralidade ((n , suc zero ∷ _) ∷ resto) valido =
+  transEq (somaTresMeio n (pluralidade resto 0) (pluralidade resto 1) (pluralidade resto 2))
+    (cong (λ x → n + x)
+      (teorema-total-pluralidade resto (caudaValida {resto} valido)))
+  where
+  caudaValida : ∀ {r : Perfil} →
+    ((1 < 3) && primeiroValido r) ≡ true → primeiroValido r ≡ true
+  caudaValida h = h
+teorema-total-pluralidade ((n , suc (suc zero) ∷ _) ∷ resto) valido =
+  transEq (somaTresFim n (pluralidade resto 0) (pluralidade resto 1) (pluralidade resto 2))
+    (cong (λ x → n + x)
+      (teorema-total-pluralidade resto (caudaValida {resto} valido)))
+  where
+  caudaValida : ∀ {r : Perfil} →
+    ((2 < 3) && primeiroValido r) ≡ true → primeiroValido r ≡ true
+  caudaValida h = h
+teorema-total-pluralidade ((n , suc (suc (suc _)) ∷ _) ∷ _) ()
