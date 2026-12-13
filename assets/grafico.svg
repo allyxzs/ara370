@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="460" viewBox="0 0 820 460">
+<rect x="0" y="0" width="820" height="460" fill="#f7f2df"/>
+<line x1="0" y1="28" x2="820" y2="28" stroke="#ddd2b2" stroke-width="1"/>
+<line x1="0" y1="56" x2="820" y2="56" stroke="#ddd2b2" stroke-width="1"/>
+<line x1="0" y1="84" x2="820" y2="84" stroke="#ddd2b2" stroke-width="1"/>
+<line x1="0" y1="112" x2="820" y2="112" stroke="#ddd2b2" stroke-width="1"/>
+<line x1="0" y1="140" x2="820" y2="140" stroke="#ddd2b2" stroke-width="1"/>
+<line x1="0" y1="168" x2="820" y2="168" stroke="#ddd2b2" stroke-width="1"/>
+<line x1="0" y1="196" x2="820" y2="196" stroke="#ddd2b2" stroke-width="1"/>
+<line x1="0" y1="224" x2="820" y2="224" stroke="#ddd2b2" stroke-width="1"/>
+<line x1="0" y1="252" x2="820" y2="252" stroke="#ddd2b2" stroke-width="1"/>
+<line x1="0" y1="280" x2="820" y2="280" stroke="#ddd2b2" stroke-width="1"/>
+<line x1="0" y1="308" x2="820" y2="308" stroke="#ddd2b2" stroke-width="1"/>
+<line x1="0" y1="336" x2="820" y2="336" stroke="#ddd2b2" stroke-width="1"/>
+<line x1="0" y1="364" x2="820" y2="364" stroke="#ddd2b2" stroke-width="1"/>
+<line x1="0" y1="392" x2="820" y2="392" stroke="#ddd2b2" stroke-width="1"/>
+<line x1="0" y1="420" x2="820" y2="420" stroke="#ddd2b2" stroke-width="1"/>
+<line x1="0" y1="448" x2="820" y2="448" stroke="#ddd2b2" stroke-width="1"/>
+<line x1="64" y1="0" x2="64" y2="460" stroke="#c98a8a" stroke-width="1"/>
+<text x="84" y="52" font-family="Georgia, serif" font-size="25" fill="#26324a">Folha de apuração — perfil clássico (9 eleitores)</text>
+<text x="84" y="80" font-family="Georgia, serif" font-size="16" fill="#5a6478">pluralidade em tinta azul · Borda em lápis vermelho</text>
+<line x1="150" y1="104" x2="150" y2="392" stroke="#26324a" stroke-width="2"/>
+<text x="96" y="152" font-family="Georgia, serif" font-size="34" fill="#26324a">A</text><rect x="150" y="118" width="144" height="20" fill="#2456a6"/><text x="302" y="134" font-family="Courier New, monospace" font-size="16" fill="#26324a">4</text><rect x="150" y="144" width="288" height="20" fill="#b03a2e"/><text x="446" y="160" font-family="Courier New, monospace" font-size="16" fill="#26324a">8</text>
+<text x="96" y="244" font-family="Georgia, serif" font-size="34" fill="#26324a">B</text><rect x="150" y="210" width="108" height="20" fill="#2456a6"/><text x="266" y="226" font-family="Courier New, monospace" font-size="16" fill="#26324a">3</text><rect x="150" y="236" width="432" height="20" fill="#b03a2e"/><text x="590" y="252" font-family="Courier New, monospace" font-size="16" fill="#26324a">12</text>
+<text x="96" y="336" font-family="Georgia, serif" font-size="34" fill="#26324a">C</text><rect x="150" y="302" width="72" height="20" fill="#2456a6"/><text x="230" y="318" font-family="Courier New, monospace" font-size="16" fill="#26324a">2</text><rect x="150" y="328" width="252" height="20" fill="#b03a2e"/><text x="410" y="344" font-family="Courier New, monospace" font-size="16" fill="#26324a">7</text>
+<text x="84" y="428" font-family="Georgia, serif" font-size="15" fill="#5a6478">A vence na pluralidade (4); B, o vencedor de Condorcet, vence em Borda (12).</text>
+<g transform="translate(618 348) rotate(-9)">
+<rect x="0" y="0" width="172" height="58" fill="none" stroke="#2456a6" stroke-width="4"/>
+<rect x="6" y="6" width="160" height="46" fill="none" stroke="#2456a6" stroke-width="1"/>
+<text x="86" y="40" text-anchor="middle" font-family="Courier New, monospace" font-size="30" font-weight="bold" letter-spacing="5" fill="#2456a6">VOTOU</text>
+</g>
+</svg>
