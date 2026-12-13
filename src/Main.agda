@@ -558,3 +558,121 @@ apiMetodos rotulo perfil =
   ",\"irv\":{\"vencedor\":\"" ++ nome (vencedorIRV perfil) ++ "\"}" ++
   ",\"condorcet\":" ++ jsonVencedor (condorcet perfil) ++
   ",\"ciclo\":" ++ jsonBool (ciclo perfil) ++ "}\n"
+
+apiPoder : String → Par Nat (List Nat) → String
+apiPoder rotulo jogo =
+  let quota = primeiro jogo
+      pesos = segundo jogo
+      indices = intervalo (comprimento pesos)
+  in "{\"jogo\":\"" ++ rotulo ++ "\",\"quota\":" ++ mostraNat quota ++
+     ",\"pesos\":" ++ jsonLista pesos ++
+     ",\"decisivos\":" ++
+     jsonLista (mapa (balancos quota pesos) indices) ++
+     ",\"banzhaf\":[" ++
+     juntar "," (mapa (λ i → "\"" ++
+       fracao (balancos quota pesos i) (totalBalancos quota pesos) ++
+       "\"") indices) ++
+     "],\"shapleyShubik\":[" ++
+     juntar "," (mapa (λ i → "\"" ++
+       fracao (shapleyNumerador quota pesos i)
+              (shapleyDenominador pesos) ++ "\"") indices) ++
+     "]}\n"
+
+apiArrow : String
+apiArrow =
+  "{\"perfis\":216,\"ciclosCondorcet\":" ++ mostraNat ciclos216 ++
+  ",\"picoUnico\":{\"perfis\":" ++ mostraNat perfisPicoUnico ++
+  ",\"ciclos\":" ++ mostraNat ciclosPicoUnico ++ "}" ++
+  ",\"borda\":{\"pareto\":" ++ jsonBool paretoBorda ++
+  ",\"ditador\":" ++ jsonBool (nao semDitadorBorda) ++
+  ",\"iiaGruposViolados\":" ++ mostraNat iiaGruposBorda ++ "}}\n"
+
+apiMay : String
+apiMay =
+  "{\"candidatos\":2,\"eleitores\":3,\"perfis\":" ++
+  mostraNat (comprimento votosMay) ++
+  ",\"anonimato\":" ++ jsonBool mayAnonimato ++
+  ",\"neutralidade\":" ++ jsonBool mayNeutralidade ++
+  ",\"respostaPositiva\":" ++ jsonBool mayRespostaPositiva ++ "}\n"
+
+erroJson : String → String
+erroJson msg = "{\"erro\":\"" ++ msg ++ "\"}\n"
+
+------------------------------------------------------------------------
+-- Despacho de comandos
+------------------------------------------------------------------------
+
+argEm : Nat → List String → String
+argEm n args = padrao "" (elementoEm n args)
+
+despachaApi : List String → IO ⊤
+despachaApi args = busca rotas
+  where
+  nomeApi : String
+  nomeApi = argEm 1 args
+  param : String
+  param = argEm 2 args
+  buscaParam : List (Par String String) → String → IO ⊤
+  buscaParam [] msg =
+    liga (escreve (erroJson msg)) (λ _ → sairCom 2)
+  buscaParam ((nomeP , corpo) ∷ resto) msg =
+    se (igualStr param nomeP) (escreve corpo) (buscaParam resto msg)
+  metodos : IO ⊤
+  metodos = buscaParam
+    (("classico" , apiMetodos "classico" classico) ∷
+     ("paradoxo" , apiMetodos "paradoxo" paradoxo) ∷
+     ("centro" , apiMetodos "centro" centro) ∷ [])
+    "perfil deve ser classico, paradoxo ou centro"
+  poder : IO ⊤
+  poder = buscaParam
+    (("classico" , apiPoder "classico" jogoClassico) ∷
+     ("diferente" , apiPoder "diferente" jogoDiferente) ∷
+     ("fantoche" , apiPoder "fantoche" jogoFantoche) ∷ [])
+    "jogo deve ser classico, diferente ou fantoche"
+  rotas : List (Par String (IO ⊤))
+  rotas =
+    ("resumo" , escreve apiResumo) ∷
+    ("condorcet" , escreve apiCondorcet) ∷
+    ("arrow" , escreve apiArrow) ∷
+    ("may" , escreve apiMay) ∷
+    ("metodos" , metodos) ∷
+    ("poder" , poder) ∷ []
+  busca : List (Par String (IO ⊤)) → IO ⊤
+  busca [] =
+    liga (escreve (erroJson "rota de API desconhecida"))
+         (λ _ → sairCom 3)
+  busca ((nomeR , acao) ∷ resto) =
+    se (igualStr nomeApi nomeR) acao (busca resto)
+
+despacha : List String → IO ⊤
+despacha args = busca comandos
+  where
+  cmd : String
+  cmd = argEm 0 args
+  comandos : List (Par String (IO ⊤))
+  comandos =
+    ("--version" , escreve "ARA 370 1.0.0\n") ∷
+    ("demo" , escreve textoDemo) ∷
+    ("condorcet" , escreve textoCondorcet) ∷
+    ("metodos" , escreve textoMetodos) ∷
+    ("irv" , escreve textoIRV) ∷
+    ("mediana" , escreve textoMediana) ∷
+    ("may" , escreve textoMay) ∷
+    ("arrow" , escreve textoArrow) ∷
+    ("poder" , escreve textoPoder) ∷
+    ("provas" , escreve textoProvas) ∷
+    ("grafico" , escreve textoGrafico) ∷
+    ("pagina" , escreve textoPagina) ∷
+    ("api" , despachaApi args) ∷
+    ("ajuda" , escreve textoAjuda) ∷
+    ("--help" , escreve textoAjuda) ∷
+    ("" , escreve textoAjuda) ∷ []
+  busca : List (Par String (IO ⊤)) → IO ⊤
+  busca [] =
+    liga (escreveErro ("comando desconhecido: " ++ cmd ++ "\n"))
+         (λ _ → liga (escreveErro textoAjuda) (λ _ → sairCom 1))
+  busca ((nomeC , acao) ∷ resto) =
+    se (igualStr cmd nomeC) acao (busca resto)
+
+main : IO ⊤
+main = argumentos >>= despacha
