@@ -41,7 +41,8 @@ if [ "$precisa_compilar" -eq 1 ]; then
   fi
   mkdir -p build
   LOG=$(mktemp "${TMPDIR:-/tmp}/ara370-build.XXXXXX")
-  if ! LC_ALL=C.UTF-8 "$AGDA_BIN" --compile --compile-dir=build \
+  if ! LC_ALL=C.UTF-8 "$AGDA_BIN" --compile --ghc-flag=-Wno-error=star-is-type \
+       --compile-dir=build \
        -i src src/Main.agda >"$LOG" 2>&1; then
     cat "$LOG" >&2
     rm -f "$LOG"
