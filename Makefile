@@ -16,7 +16,7 @@ build: build/Main
 
 build/Main: src/Main.agda src/EscolhaSocial.agda
 	mkdir -p build
-	$(AGDA) --compile --compile-dir=build -i src src/Main.agda
+	$(AGDA) --compile --ghc-flag=-Wno-error=star-is-type --compile-dir=build -i src src/Main.agda
 
 test: build
 	sh tests/testes.sh
