@@ -278,3 +278,284 @@ condorcet perfil = busca candidatos
   where
   busca : List Nat → Maybe Nat
   busca []       = nothing
+
+  busca (c ∷ cs) = se (venceTodos perfil c) (just c) (busca cs)
+
+-- ciclo de Condorcet A>B>C>A ou o sentido contrário
+ciclo : Perfil → Bool
+ciclo perfil =
+  (preferem perfil 1 0 < preferem perfil 0 1) &&
+  (preferem perfil 2 1 < preferem perfil 1 2) &&
+  (preferem perfil 0 2 < preferem perfil 2 0) ||
+  (preferem perfil 0 1 < preferem perfil 1 0) &&
+  (preferem perfil 1 2 < preferem perfil 2 1) &&
+  (preferem perfil 2 0 < preferem perfil 0 2)
+
+------------------------------------------------------------------------
+-- Voto instantâneo (IRV): elimina o menos votado e transfere
+------------------------------------------------------------------------
+
+primeiroVivo : Cedula → List Nat → Nat
+primeiroVivo []       _     = 99
+primeiroVivo (x ∷ xs) vivos =
+  se (contem x vivos) x (primeiroVivo xs vivos)
+
+contagemIRV : Perfil → List Nat → Nat → Nat
+contagemIRV perfil vivos c =
+  somaPerfil (λ ced → se (primeiroVivo ced vivos == c) 1 0) perfil
+
+-- eliminado da rodada: menor contagem; empate elimina a maior letra
+eliminadoIRV : Perfil → List Nat → Nat
+eliminadoIRV perfil vivos = dobra 99 vivos
+  where
+  pior : Nat → Nat → Bool
+  pior atual c =
+    (contagemIRV perfil vivos c < contagemIRV perfil vivos atual) ||
+    ((contagemIRV perfil vivos c == contagemIRV perfil vivos atual) &&
+     (atual < c))
+  dobra : Nat → List Nat → Nat
+  dobra atual []       = atual
+  dobra atual (c ∷ cs) =
+    dobra (se (atual == 99) c (se (pior atual c) c atual)) cs
+
+-- uma rodada: (vivos, contagens na ordem dos vivos, eliminado)
+Rodada : Set
+Rodada = Par (List Nat) (Par (List Nat) (Maybe Nat))
+
+rodadasIRV : Perfil → List Rodada
+rodadasIRV perfil = vai 3 candidatos
+  where
+  vai : Nat → List Nat → List Rodada
+  vai zero       _     = []
+  vai (suc fuel) vivos =
+    let contagens = mapa (contagemIRV perfil vivos) vivos
+        maioria   = algum (λ n → totalEleitores perfil < 2 * n)
+                          contagens
+    in se (maioria || (comprimento vivos ≤ᵇ 1))
+         ((vivos , contagens , nothing) ∷ [])
+         (let fora = eliminadoIRV perfil vivos
+          in (vivos , contagens , just fora) ∷
+             vai fuel (filtra (λ c → nao (c == fora)) vivos))
+
+vencedorIRV : Perfil → Nat
+vencedorIRV perfil =
+  vencedorPlacar (contagemIRV perfil vivosFinais)
+  where
+  ultima : List Rodada → List Nat
+  ultima []             = candidatos
+  ultima ((v , _) ∷ []) = v
+  ultima (_ ∷ resto)    = ultima resto
+  vivosFinais : List Nat
+  vivosFinais = ultima (rodadasIRV perfil)
+
+------------------------------------------------------------------------
+-- Perfis clássicos do ARA 370
+------------------------------------------------------------------------
+
+-- paradoxo de Condorcet: A>B>C, B>C>A, C>A>B (1 eleitor cada)
+paradoxo : Perfil
+paradoxo =
+  (1 , 0 ∷ 1 ∷ 2 ∷ []) ∷
+  (1 , 1 ∷ 2 ∷ 0 ∷ []) ∷
+  (1 , 2 ∷ 0 ∷ 1 ∷ []) ∷ []
+
+-- perfil clássico (9 eleitores): a pluralidade elege A,
+-- mas B é o vencedor de Condorcet e vence Borda/IRV/aprovação
+classico : Perfil
+classico =
+  (4 , 0 ∷ 1 ∷ 2 ∷ []) ∷
+  (3 , 1 ∷ 2 ∷ 0 ∷ []) ∷
+  (2 , 2 ∷ 1 ∷ 0 ∷ []) ∷ []
+
+-- centro espremido (8 eleitores): C é o vencedor de Condorcet,
+-- mas o IRV elimina C já na primeira rodada
+centro : Perfil
+centro =
+  (3 , 0 ∷ 2 ∷ 1 ∷ []) ∷
+  (3 , 1 ∷ 2 ∷ 0 ∷ []) ∷
+  (2 , 2 ∷ 0 ∷ 1 ∷ []) ∷ []
+
+-- par de perfis para a independência das alternativas irrelevantes
+-- (IIA): as preferências individuais entre A e B são as mesmas nos
+-- dois perfis, mas Borda troca a ordem social de A e B
+iia1 : Perfil
+iia1 =
+  (2 , 0 ∷ 1 ∷ 2 ∷ []) ∷
+  (1 , 1 ∷ 0 ∷ 2 ∷ []) ∷
+  (1 , 1 ∷ 2 ∷ 0 ∷ []) ∷ []
+
+iia2 : Perfil
+iia2 =
+  (1 , 0 ∷ 1 ∷ 2 ∷ []) ∷
+  (1 , 0 ∷ 2 ∷ 1 ∷ []) ∷
+  (2 , 1 ∷ 0 ∷ 2 ∷ []) ∷ []
+
+------------------------------------------------------------------------
+-- Eleitor mediano: posições numa linha, preferência pela distância
+------------------------------------------------------------------------
+
+posicoesEleitores : List Nat
+posicoesEleitores = 1 ∷ 2 ∷ 4 ∷ 7 ∷ 9 ∷ []
+
+preferemPosicao : List Nat → Nat → Nat → Nat
+preferemPosicao eleitores x y =
+  conta (λ p → diferencaAbs p x < diferencaAbs p y) eleitores
+
+-- posição do eleitor do meio (lista já ordenada)
+mediana : List Nat → Nat
+mediana xs = padrao 0 (elementoEm (divNat (comprimento xs) 2) xs)
+
+medianaVenceTodas : Bool
+medianaVenceTodas =
+  let m = mediana posicoesEleitores
+  in todos (λ x → (x == m) ||
+                  (preferemPosicao posicoesEleitores x m <
+                   preferemPosicao posicoesEleitores m x))
+           posicoesEleitores
+
+------------------------------------------------------------------------
+-- Enumeração finita: 3 candidatos, 3 eleitores, 216 perfis
+------------------------------------------------------------------------
+
+ordenacoes : List Cedula
+ordenacoes =
+  (0 ∷ 1 ∷ 2 ∷ []) ∷ (0 ∷ 2 ∷ 1 ∷ []) ∷
+  (1 ∷ 0 ∷ 2 ∷ []) ∷ (1 ∷ 2 ∷ 0 ∷ []) ∷
+  (2 ∷ 0 ∷ 1 ∷ []) ∷ (2 ∷ 1 ∷ 0 ∷ []) ∷ []
+
+-- perfil simples (um eleitor por cédula) vira perfil ponderado
+pondera : List Cedula → Perfil
+pondera = mapa (λ ced → 1 , ced)
+
+perfis216 : List (List Cedula)
+perfis216 =
+  concatena (mapa (λ a →
+    concatena (mapa (λ b →
+      mapa (λ c → a ∷ b ∷ c ∷ []) ordenacoes) ordenacoes)) ordenacoes)
+
+-- ordenação social de Borda (maior placar primeiro, empate: menor letra)
+vemAntesBorda : Perfil → Nat → Nat → Bool
+vemAntesBorda perfil a b =
+  (borda perfil b < borda perfil a) ||
+  ((borda perfil a == borda perfil b) && (a < b))
+
+insere : (Nat → Nat → Bool) → Nat → List Nat → List Nat
+insere _     x []       = x ∷ []
+insere antes x (y ∷ ys) =
+  se (antes x y) (x ∷ y ∷ ys) (y ∷ insere antes x ys)
+
+ordena : (Nat → Nat → Bool) → List Nat → List Nat
+ordena _     []       = []
+ordena antes (x ∷ xs) = insere antes x (ordena antes xs)
+
+socialBorda : List Cedula → Cedula
+socialBorda perfil = ordena (vemAntesBorda (pondera perfil)) candidatos
+
+mesmaCedula : Cedula → Cedula → Bool
+mesmaCedula []       []       = true
+mesmaCedula (x ∷ xs) (y ∷ ys) = (x == y) && mesmaCedula xs ys
+mesmaCedula _        _        = false
+
+-- Pareto/unanimidade de Borda nos 216 perfis
+paretoBorda : Bool
+paretoBorda = todos confere perfis216
+  where
+  confere : List Cedula → Bool
+  confere perfil =
+    let social = socialBorda perfil
+    in todos (λ a → todos (λ b →
+         (a == b) ||
+         nao (todos (λ ced → posicao ced a < posicao ced b) perfil) ||
+         (posicao social a < posicao social b)) candidatos)
+       candidatos
+
+-- nenhum eleitor é ditador de Borda nos 216 perfis
+semDitadorBorda : Bool
+semDitadorBorda = todos confereEleitor (0 ∷ 1 ∷ 2 ∷ [])
+  where
+  confereEleitor : Nat → Bool
+  confereEleitor i =
+    algum (λ perfil →
+      nao (mesmaCedula (socialBorda perfil)
+                       (padrao [] (elementoEm i perfil))))
+      perfis216
+
+-- grupos de perfis que violam IIA em Borda: para cada par (a,b) e
+-- cada padrão de preferências individuais a×b, os dois resultados
+-- sociais aparecem? (contagem sobre 3 pares × 8 padrões)
+padraoAB : List Cedula → Nat → Nat → Nat
+padraoAB perfil a b = bits perfil 1
+  where
+  bits : List Cedula → Nat → Nat
+  bits []         _ = 0
+  bits (ced ∷ cs) peso =
+    se (posicao ced a < posicao ced b) peso 0 + bits cs (2 * peso)
+
+socialAntes : List Cedula → Nat → Nat → Bool
+socialAntes perfil a b =
+  posicao (socialBorda perfil) a < posicao (socialBorda perfil) b
+
+iiaGrupoViola : Nat → Nat → Nat → Bool
+iiaGrupoViola a b pad =
+  algum (λ perfil → (padraoAB perfil a b == pad) &&
+                    socialAntes perfil a b) perfis216 &&
+  algum (λ perfil → (padraoAB perfil a b == pad) &&
+                    nao (socialAntes perfil a b)) perfis216
+
+iiaGruposBorda : Nat
+iiaGruposBorda =
+  conta (iiaGrupoViola 0 1) (intervalo 8) +
+  conta (iiaGrupoViola 0 2) (intervalo 8) +
+  conta (iiaGrupoViola 1 2) (intervalo 8)
+
+-- ciclos de Condorcet entre os 216 perfis
+ciclos216 : Nat
+ciclos216 = conta (λ perfil → ciclo (pondera perfil)) perfis216
+
+-- pico único: o candidato do meio (B) nunca é o último da cédula
+picoUnicoCedula : Cedula → Bool
+picoUnicoCedula ced = nao (posicao ced 1 == 2)
+
+perfisPicoUnico : Nat
+perfisPicoUnico =
+  conta (λ perfil → todos picoUnicoCedula perfil) perfis216
+
+ciclosPicoUnico : Nat
+ciclosPicoUnico =
+  conta (λ perfil → todos picoUnicoCedula perfil &&
+                    ciclo (pondera perfil)) perfis216
+
+-- reversão de Borda: inverter todas as cédulas inverte o placar
+reversaoBorda : Bool
+reversaoBorda = todos confere perfis216
+  where
+  confere : List Cedula → Bool
+  confere perfil =
+    let invertido = pondera (mapa reverte perfil)
+        direto    = pondera perfil
+    in todos (λ c → borda invertido c + borda direto c == 6)
+             candidatos
+
+------------------------------------------------------------------------
+-- Teorema de May no caso finito: 2 candidatos, 3 eleitores
+-- (voto true = candidato 1; a regra é a maioria simples)
+------------------------------------------------------------------------
+
+maioriaMay : List Bool → Bool
+maioriaMay votos = 2 ≤ᵇ conta (λ v → v) votos
+
+votosMay : List (List Bool)
+votosMay =
+  concatena (mapa (λ a →
+    concatena (mapa (λ b →
+      mapa (λ c → a ∷ b ∷ c ∷ [])
+        (false ∷ true ∷ [])) (false ∷ true ∷ [])))
+    (false ∷ true ∷ []))
+
+-- anonimato: permutar os eleitores não muda o resultado
+mayAnonimato : Bool
+mayAnonimato = todos confere votosMay
+  where
+  permuta : List Nat → List Bool → List Bool
+  permuta indices votos =
+    mapa (λ i → padrao false (elementoEm i votos)) indices
