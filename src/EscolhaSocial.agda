@@ -278,7 +278,6 @@ condorcet perfil = busca candidatos
   where
   busca : List Nat → Maybe Nat
   busca []       = nothing
-
   busca (c ∷ cs) = se (venceTodos perfil c) (just c) (busca cs)
 
 -- ciclo de Condorcet A>B>C>A ou o sentido contrário
